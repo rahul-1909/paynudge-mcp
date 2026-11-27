@@ -8,7 +8,7 @@
 - [x] **Dashboard** — Web UI: summary cards, searchable/filterable invoices, full invoice CRUD, workspace/UPI/MCP settings, `"Run reminders now"`, reminder log
 - [x] **Public Invoice Page** — Shareable `/i/[public_slug]` page with auto `viewed` tracking, client-side UPI QR (`qrcode`), `"I've paid"` claim, and print stylesheet
 - [x] **Reminders / Cron** — `/api/cron/daily` (`vercel.json`: `30 3 * * *`) + shared `src/lib/reminders.ts` (Resend + Asia/Kolkata overdue marking + 3-day cooldown)
-- [x] **Deploy** — Live on Vercel (`https://paynudge-mcp.vercel.app`), production env vars set cleanly, `npm run check:no-ai` ✅, live MCP + cron + pages verified (awaiting private GitHub repo creation for `git push`)
+- [x] **Deploy** — Live on Vercel (`https://paynudge-mcp.vercel.app`), pushed to private GitHub repo `rahul-1909/paynudge-mcp`, production env vars set cleanly, `npm run check:no-ai` ✅, live MCP + cron + pages verified
 - [x] **Seed / Demo** — Seed script with realistic Indian freelancer sample invoices (`scripts/seed-demo.mjs`)
 - [x] **README** — Live URL (`https://paynudge-mcp.vercel.app`), architecture, why more than Claude, 7 MCP tools, Claude connect steps, ₹5–20/mo cost estimate, no-AI proof, setup guide
 
@@ -47,13 +47,14 @@
 - Audited all tracked files + full git history blobs — zero leaked API keys, tokens, or passwords found ✅
 - Deployed to Vercel Hobby (`https://paynudge-mcp.vercel.app`), uploaded `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, and `NEXT_PUBLIC_APP_URL` cleanly (without BOM/newlines, `MCP_TEST_TOKEN` excluded), and redeployed ✅
 - Verified live endpoints: `/`, `/login`, `/signup`, `/dashboard` redirect, `/i/<slug>` render without Vercel login ✅; `/api/cron/daily` returns `401` without/wrong secret and `200` with valid secret ✅; `node scripts/test-mcp.mjs https://paynudge-mcp.vercel.app` passed all 7 tools with production `public_url` ✅
+- Pushed `main` to private GitHub repository `rahul-1909/paynudge-mcp` ✅
 
 ### 🔄 In Progress
-- Waiting for private GitHub repo `rahul-1909/paynudge-mcp` creation so we can run `git push -u origin main`.
+_All project phases complete._
 
 ### ⏭ Next
-1. Create empty private repo `rahul-1909/paynudge-mcp` on GitHub and push `main` (redeploy Vercel once README update is committed or connect GitHub repo in Vercel Project Settings).
-2. Add live MCP URL (`https://paynudge-mcp.vercel.app/api/mcp/<token>`) in Claude Settings -> Connectors.
+1. Connect live MCP URL (`https://paynudge-mcp.vercel.app/api/mcp/<token>`) in Claude Settings -> Connectors.
+2. Optionally add real `RESEND_API_KEY` + `RESEND_FROM_EMAIL` in Vercel env vars and redeploy to send real emails instead of logging.
 
 ### 🐛 Known Bugs / Notes
 - Next.js 16 uses `proxy.ts` instead of `middleware.ts` and `export const instant = false` instead of `export const dynamic = 'force-dynamic'`.
