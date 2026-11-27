@@ -36,9 +36,10 @@
 - Verified `npm run build` ✅, `npm run lint` ✅, Zod v4 JSON schema generation ✅, and live HTTP `GET`/`DELETE` `405` + invalid-token `401` on `http://localhost:3000` ✅
 
 ### 🔄 In Progress
-- Live E2E test (`scripts/test-mcp.mjs`) is blocked on two Supabase setup steps:
-  1. Running `supabase/migrations/20240102000000_grants.sql` in Supabase SQL Editor (`service_role` currently gets `42501 permission denied for table workspaces/invoices`).
-  2. Signing up at `/signup` so a workspace exists in `workspaces` (`auth.users` currently has 0 users).
+- Attempted live E2E test (`scripts/test-mcp.mjs`), still blocked on Supabase project `nfwhvqlwvsozvpgwbezs`:
+  1. `workspaces`, `invoices`, and `reminders_log` still return `42501 permission denied` for `service_role` (meaning `20240102000000_grants.sql` has not taken effect on `nfwhvqlwvsozvpgwbezs`).
+  2. `auth.admin.listUsers` reports `0` users on `nfwhvqlwvsozvpgwbezs`, and `mailer_autoconfirm` is currently `false`.
+- Improved `/signup` (`src/app/(auth)/signup/page.tsx`) to display a clear notice if email confirmation is pending (`!data.session`).
 
 ### ⏭ Next
 1. User runs `20240102000000_grants.sql` in Supabase SQL Editor, restarts `npm run dev` (so `.env.local` is loaded), and signs up at `/signup`.
