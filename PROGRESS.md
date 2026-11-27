@@ -39,7 +39,7 @@
 - Attempted live E2E test (`scripts/test-mcp.mjs`), still blocked on Supabase project `nfwhvqlwvsozvpgwbezs`:
   1. `workspaces`, `invoices`, and `reminders_log` still return `42501 permission denied` for `service_role` (meaning `20240102000000_grants.sql` has not taken effect on `nfwhvqlwvsozvpgwbezs`).
   2. `auth.admin.listUsers` reports `0` users on `nfwhvqlwvsozvpgwbezs`, and `mailer_autoconfirm` is currently `false`.
-- Improved `/signup` (`src/app/(auth)/signup/page.tsx`) to display a clear notice if email confirmation is pending (`!data.session`).
+- Improved `/signup` and `/login` (`src/app/actions/auth.ts`) to authenticate via Next.js Server Actions (`createSupabaseServerClient()`) so auth never fails on browser-to-Supabase network/CORS/cached-client issues, stripped UTF-8 BOM from `.env.local`, and trimmed Supabase URLs across helpers.
 
 ### ⏭ Next
 1. User runs `20240102000000_grants.sql` in Supabase SQL Editor, restarts `npm run dev` (so `.env.local` is loaded), and signs up at `/signup`.

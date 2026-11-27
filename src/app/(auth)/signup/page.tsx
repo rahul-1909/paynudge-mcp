@@ -1,54 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useActionState, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { signupAction, type AuthActionState } from '@/app/actions/auth'
+
+const initialState: AuthActionState = {}
 
 export default function SignupPage() {
-  const router = useRouter()
-  const supabase = createSupabaseBrowserClient()
+  const [state, formAction, pending] = useActionState(signupAction, initialState)
   const [name, setName] = useState('')
   const [businessName, setBusinessName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    setError(null)
-    setNotice(null)
-
-    // Pass name + business_name as metadata so the DB trigger can use them
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, business_name: businessName },
-      },
-    })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    if (!data.session) {
-      setNotice(
-        'Account created! Check your email to confirm your address before signing in (or disable "Confirm email" in Supabase Auth -> Providers -> Email for local dev).'
-      )
-      setLoading(false)
-      return
-    }
-
-    // The DB trigger handle_new_user() auto-creates the workspace
-    router.push('/dashboard')
-    router.refresh()
-  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -58,17 +21,18 @@ export default function SignupPage() {
           <p className="text-sm text-gray-500 mt-1">Create your account</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form action={formAction} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Your name
             </label>
             <input
+              name="name"
               type="text"
               required
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="Ravi Kumar"
             />
           </div>
@@ -78,10 +42,11 @@ export default function SignupPage() {
               Business / freelancer name
             </label>
             <input
+              name="businessName"
               type="text"
               value={businessName}
               onChange={e => setBusinessName(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="Ravi Designs (optional)"
             />
           </div>
@@ -91,11 +56,12 @@ export default function SignupPage() {
               Email
             </label>
             <input
+              name="email"
               type="email"
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="you@example.com"
             />
           </div>
@@ -105,34 +71,35 @@ export default function SignupPage() {
               Password
             </label>
             <input
+              name="password"
               type="password"
               required
               minLength={8}
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="Min 8 characters"
             />
           </div>
 
-          {error && (
+          {state.error && (
             <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
-              {error}
+              {state.error}
             </p>
           )}
 
-          {notice && (
+          {state.notice && (
             <p className="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">
-              {notice}
+              {state.notice}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={pending}
             className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2 rounded-lg text-sm transition-colors"
           >
-            {loading ? 'Creating account…' : 'Create account'}
+            {pending ? 'Creating account…' : 'Create account'}
           </button>
         </form>
 
