@@ -8,6 +8,8 @@ export type InvoiceStatus =
   | 'paid'
   | 'overdue'
 
+export type ReminderAttemptStatus = 'sent' | 'logged' | 'failed' | 'skipped'
+
 export interface LineItem {
   description: string
   qty: number
@@ -52,5 +54,6 @@ export interface ReminderLog {
   invoice_id: string
   sent_at: string
   channel: string
+  status?: ReminderAttemptStatus | null
   note: string | null
 }

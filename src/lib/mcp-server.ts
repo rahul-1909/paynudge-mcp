@@ -9,6 +9,7 @@ import {
   isValidIsoDate,
   normalizeInvoiceNumber,
 } from './invoice-math'
+import { sendInvoiceReminder } from './reminders'
 import type { Invoice, LineItem, ReminderLog } from './types'
 
 export interface WorkspaceContext {
@@ -550,7 +551,7 @@ export function createPayNudgeMcpServer(
     {
       title: 'Send Payment Reminder',
       description:
-        'Log a payment follow-up reminder for an unpaid invoice (inserts a row in reminders_log and updates last_reminded_at). Use this when nudging a client about an upcoming or overdue invoice.',
+        'Send or log a payment follow-up reminder for an unpaid invoice (emails via Resend if configured, otherwise logs safely in reminders_log and updates last_reminded_at).',
       inputSchema: {
         number: z
           .string()
@@ -561,7 +562,7 @@ export function createPayNudgeMcpServer(
           .string()
           .max(2000)
           .optional()
-          .describe('Optional custom follow-up message or note to record in the reminder log.'),
+          .describe('Optional custom follow-up message or note to include and record in the reminder log.'),
       },
     },
     async args => {
@@ -574,48 +575,40 @@ export function createPayNudgeMcpServer(
         return fail(`Invoice ${found.invoice.number} is already paid; no reminder needed.`)
       }
 
-      const nowIso = new Date().toISOString()
-      const note =
-        args.message?.trim() ||
-        (found.invoice.client_email
-          ? `Payment reminder logged for ${found.invoice.client_email}`
-          : 'Payment reminder logged via MCP (no client email on file)')
+      const workspaceName = workspace.business_name || workspace.name || 'PayNudge'
+      const result = await sendInvoiceReminder({
+        supabase,
+        invoice: found.invoice,
+        workspaceName,
+        message: args.message,
+      })
 
-      const { data: logRow, error: logError } = await supabase
-        .from('reminders_log')
-        .insert({
-          invoice_id: found.invoice.id,
-          channel: 'email',
-          note,
-        })
-        .select('*')
-        .single()
-
-      if (logError || !logRow) {
-        return fail(`Failed to log reminder: ${logError?.message || 'unknown error'}`)
+      if (result.status === 'skipped' || result.status === 'failed') {
+        return fail(result.reason ?? result.note)
       }
 
-      const { data: updatedInv, error: invError } = await supabase
+      const { data: refreshed } = await supabase
         .from('invoices')
-        .update({ last_reminded_at: nowIso })
+        .select('*')
         .eq('id', found.invoice.id)
         .eq('workspace_id', workspace.id)
-        .select('*')
         .single()
 
-      if (invError || !updatedInv) {
-        return fail(`Reminder logged, but failed to update invoice timestamp: ${invError?.message || 'unknown error'}`)
-      }
-
-      const formatted = formatInvoiceRecord(updatedInv as Invoice, getAppUrl())
-      return ok(
-        `Logged payment reminder for ${formatted.number} (${formatted.client_name}${formatted.client_email ? ` <${formatted.client_email}>` : ''}). Email dispatch is queued/manual until email sending is enabled.`,
-        {
-          invoice: formatted,
-          reminder: logRow as ReminderLog,
-          email_sent: false,
-        }
+      const formatted = formatInvoiceRecord(
+        (refreshed ?? found.invoice) as Invoice,
+        getAppUrl()
       )
+
+      const summaryText = result.email_sent
+        ? `Sent payment reminder email for ${formatted.number} to ${formatted.client_name} (${formatted.client_email}).`
+        : `Logged payment reminder for ${formatted.number} (${result.note}).`
+
+      return ok(summaryText, {
+        invoice: formatted,
+        reminder: result.reminder ?? null,
+        delivery_status: result.status,
+        email_sent: result.email_sent,
+      })
     }
   )
 

@@ -146,10 +146,11 @@ export default function InvoiceEditor({
       const res = await logReminderAction(initialInvoice.id, reminderNote)
       if (res.error) {
         setError(res.error)
+        router.refresh()
         return
       }
       setReminderNote('')
-      setFeedback('Reminder logged.')
+      setFeedback(res.message ?? 'Reminder recorded.')
       router.refresh()
     })
   }
@@ -481,13 +482,13 @@ export default function InvoiceEditor({
               {status !== 'paid' && (
                 <div className="pt-3 border-t border-slate-100 space-y-2.5">
                   <label className="block text-xs font-medium text-slate-600">
-                    Log a follow-up reminder
+                    Send payment reminder
                   </label>
                   <input
                     type="text"
                     value={reminderNote}
                     onChange={e => setReminderNote(e.target.value)}
-                    placeholder="Optional note (e.g. Sent WhatsApp nudge)"
+                    placeholder="Optional note / message"
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
                   />
                   <button
@@ -496,7 +497,7 @@ export default function InvoiceEditor({
                     disabled={isActionRunning}
                     className="w-full py-2 px-4 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-60 text-slate-800 text-xs font-semibold transition-colors"
                   >
-                    Log Reminder
+                    {isActionRunning ? 'Sending…' : 'Send reminder'}
                   </button>
                 </div>
               )}
@@ -516,25 +517,46 @@ export default function InvoiceEditor({
                 </p>
               ) : (
                 <ul className="space-y-2.5">
-                  {reminders.map(r => (
-                    <li
-                      key={r.id}
-                      className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs space-y-0.5"
-                    >
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span className="uppercase font-medium tracking-wide">
-                          {r.channel}
-                        </span>
-                        <span>
-                          {new Date(r.sent_at).toLocaleString('en-IN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
-                        </span>
-                      </div>
-                      {r.note && <p className="text-slate-700">{r.note}</p>}
-                    </li>
-                  ))}
+                  {reminders.map(r => {
+                    const inferredStatus =
+                      r.status ??
+                      (r.note?.startsWith('[sent]')
+                        ? 'sent'
+                        : r.note?.startsWith('[failed]')
+                          ? 'failed'
+                          : r.note?.startsWith('[skipped]')
+                            ? 'skipped'
+                            : 'logged')
+                    const badgeColor =
+                      inferredStatus === 'sent'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : inferredStatus === 'failed'
+                          ? 'bg-rose-50 text-rose-700'
+                          : inferredStatus === 'skipped'
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-slate-200/70 text-slate-700'
+                    return (
+                      <li
+                        key={r.id}
+                        className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-slate-500">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${badgeColor}`}
+                          >
+                            {inferredStatus}
+                          </span>
+                          <span>
+                            {new Date(r.sent_at).toLocaleString('en-IN', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })}
+                          </span>
+                        </div>
+                        {r.note && <p className="text-slate-700">{r.note}</p>}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </div>

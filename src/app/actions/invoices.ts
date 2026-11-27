@@ -6,6 +6,11 @@ import { z } from 'zod'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { createSupabaseServiceClient } from '@/lib/supabase/service'
 import { isValidIsoDate } from '@/lib/invoice-math'
+import {
+  runReminders,
+  sendInvoiceReminder,
+  type RunRemindersSummary,
+} from '@/lib/reminders'
 import type { Invoice, InvoiceStatus, LineItem } from '@/lib/types'
 
 const lineItemSchema = z.object({
@@ -236,56 +241,81 @@ export async function markInvoicePaidAction(
 export async function logReminderAction(
   invoiceId: string,
   note?: string
-): Promise<{ ok?: boolean; error?: string }> {
+): Promise<{ ok?: boolean; status?: string; message?: string; error?: string }> {
   const { supabase, workspaceId, error: authError } = await getAuthedWorkspaceId()
   if (!workspaceId) {
     return { error: authError ?? 'Unauthorized' }
   }
 
-  const { data: invoice, error: findErr } = await supabase
-    .from('invoices')
-    .select('id, number, client_email, status, public_slug')
-    .eq('id', invoiceId)
-    .eq('workspace_id', workspaceId)
-    .single() as { data: Pick<Invoice, 'id' | 'number' | 'client_email' | 'status' | 'public_slug'> | null; error: unknown }
+  const [{ data: invoice, error: findErr }, { data: workspace }] =
+    await Promise.all([
+      supabase
+        .from('invoices')
+        .select('*')
+        .eq('id', invoiceId)
+        .eq('workspace_id', workspaceId)
+        .single(),
+      supabase
+        .from('workspaces')
+        .select('name, business_name')
+        .eq('id', workspaceId)
+        .single(),
+    ])
 
   if (findErr || !invoice) {
     return { error: 'Invoice not found.' }
   }
-  if (invoice.status === 'paid') {
+  const typedInvoice = invoice as Invoice
+  if (typedInvoice.status === 'paid') {
     return { error: 'Invoice is already paid.' }
   }
 
-  const cleanNote =
-    note?.trim() ||
-    (invoice.client_email
-      ? `Manual reminder logged for ${invoice.client_email}`
-      : 'Manual reminder logged from dashboard')
-
-  // reminders_log only permits INSERT via service_role
   const service = createSupabaseServiceClient()
-  const { error: logErr } = await service.from('reminders_log').insert({
-    invoice_id: invoice.id,
-    channel: 'email',
-    note: cleanNote,
+  const workspaceName =
+    workspace?.business_name || workspace?.name || 'PayNudge'
+
+  const result = await sendInvoiceReminder({
+    supabase: service,
+    invoice: typedInvoice,
+    workspaceName,
+    message: note,
   })
-
-  if (logErr) {
-    return { error: `Failed to log reminder: ${logErr.message}` }
-  }
-
-  const { error: updErr } = await supabase
-    .from('invoices')
-    .update({ last_reminded_at: new Date().toISOString() })
-    .eq('id', invoice.id)
-    .eq('workspace_id', workspaceId)
-
-  if (updErr) {
-    return { error: `Reminder logged, but timestamp update failed: ${updErr.message}` }
-  }
 
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/invoices')
-  revalidatePath(`/dashboard/invoices/${invoice.id}`)
-  return { ok: true }
+  revalidatePath(`/dashboard/invoices/${typedInvoice.id}`)
+
+  if (result.status === 'failed' || result.status === 'skipped') {
+    return { error: result.reason ?? result.note, status: result.status }
+  }
+
+  return {
+    ok: true,
+    status: result.status,
+    message: result.email_sent
+      ? `Reminder email sent to ${typedInvoice.client_email}.`
+      : result.note,
+  }
+}
+
+export async function runWorkspaceRemindersAction(): Promise<{
+  summary?: RunRemindersSummary
+  error?: string
+}> {
+  const { workspaceId, error: authError } = await getAuthedWorkspaceId()
+  if (!workspaceId) {
+    return { error: authError ?? 'Unauthorized' }
+  }
+
+  try {
+    const summary = await runReminders(workspaceId)
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/invoices')
+    return { summary }
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error ? err.message : 'Failed to run workspace reminders.',
+    }
+  }
 }

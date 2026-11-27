@@ -112,8 +112,17 @@ export function isValidIsoDate(dateStr: string): boolean {
   )
 }
 
+export function getKolkataDateIso(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
 export function isInvoicePastDue(invoice: Pick<Invoice, 'status' | 'due_date'>, todayIso?: string): boolean {
-  const today = todayIso ?? new Date().toISOString().slice(0, 10)
+  const today = todayIso ?? getKolkataDateIso()
   const isOpen =
     invoice.status === 'sent' ||
     invoice.status === 'viewed' ||
@@ -123,7 +132,7 @@ export function isInvoicePastDue(invoice: Pick<Invoice, 'status' | 'due_date'>, 
 }
 
 export function computeWorkspaceSummary(invoices: Invoice[]): WorkspaceSummary {
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = getKolkataDateIso()
   const currentMonth = todayIso.slice(0, 7)
 
   const count_by_status: Record<InvoiceStatus, number> = {

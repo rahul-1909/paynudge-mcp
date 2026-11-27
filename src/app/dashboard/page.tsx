@@ -7,6 +7,7 @@ import {
   formatCurrency,
 } from '@/lib/invoice-math'
 import DashboardInvoicesTable from '@/components/DashboardInvoicesTable'
+import RunRemindersButton from '@/components/RunRemindersButton'
 import type { Invoice, Workspace } from '@/lib/types'
 
 export const instant = false
@@ -45,12 +46,15 @@ export default async function DashboardPage() {
           </p>
         </div>
 
-        <Link
-          href="/dashboard/invoices/new"
-          className="inline-flex items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors"
-        >
-          + New Invoice
-        </Link>
+        <div className="flex flex-wrap items-start gap-2.5">
+          <RunRemindersButton />
+          <Link
+            href="/dashboard/invoices/new"
+            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors"
+          >
+            + New Invoice
+          </Link>
+        </div>
       </div>
 
       {/* Primary KPI Cards */}
