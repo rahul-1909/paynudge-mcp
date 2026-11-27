@@ -24,8 +24,14 @@ function loadEnvLocal() {
 }
 
 const fileEnv = loadEnvLocal()
+const cliArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
+const flagArg = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith('--base-url=') || arg.startsWith('--url='))
+const cliBaseUrl = flagArg ? flagArg.split('=').slice(1).join('=') : cliArg
 const token = process.env.MCP_TEST_TOKEN || fileEnv.MCP_TEST_TOKEN
 const baseUrl = (
+  cliBaseUrl ||
   process.env.MCP_BASE_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
   fileEnv.NEXT_PUBLIC_APP_URL ||

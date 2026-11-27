@@ -8,9 +8,9 @@
 - [x] **Dashboard** — Web UI: summary cards, searchable/filterable invoices, full invoice CRUD, workspace/UPI/MCP settings, `"Run reminders now"`, reminder log
 - [x] **Public Invoice Page** — Shareable `/i/[public_slug]` page with auto `viewed` tracking, client-side UPI QR (`qrcode`), `"I've paid"` claim, and print stylesheet
 - [x] **Reminders / Cron** — `/api/cron/daily` (`vercel.json`: `30 3 * * *`) + shared `src/lib/reminders.ts` (Resend + Asia/Kolkata overdue marking + 3-day cooldown)
-- [x] **Deploy** — Zero internal AI verification (`npm run check:no-ai`), production build passing, Vercel readiness verified
+- [ ] **Deploy** — Deploy to Vercel Hobby with production env vars, live MCP/cron tests, and private GitHub push (`check:no-ai` ✅, secret audit ✅)
 - [x] **Seed / Demo** — Seed script with realistic Indian freelancer sample invoices (`scripts/seed-demo.mjs`)
-- [x] **README** — Complete setup instructions, MCP endpoint (`/api/mcp/[token]`), and Claude/ChatGPT connection guides
+- [x] **README** — Architecture, why more than Claude, 7 MCP tools, Claude connect steps, ₹5–20/mo cost estimate, no-AI proof, setup guide
 
 ---
 
@@ -41,18 +41,21 @@
 - Wired shared `sendInvoiceReminder` into MCP `send_reminder` and Dashboard `"Send reminder"`, plus `"Run reminders now"` on `/dashboard`
 
 **Deploy & Demo Verification (Phase 7, 8, 9)**
-- Built `scripts/check-no-ai.mjs` and added `npm run check:no-ai` to verify zero AI SDKs or internal LLM calls exist in the codebase ✅
-- Built `scripts/seed-demo.mjs` and seeded realistic Indian freelancer invoices (covering `paid`, `payment_claimed`, `overdue`, `viewed`, `sent`) ✅
-- Created comprehensive `README.md` documenting architecture, zero AI constraint, 7 MCP tools, Supabase setup, Claude integration, and Vercel deployment ✅
-- Verified `npm run check:no-ai` ✅, `npm run lint` ✅, `npm run build` ✅, and `node scripts/test-mcp.mjs` ✅
+- Upgraded `scripts/check-no-ai.mjs` (`npm run check:no-ai`) to scan `package.json`, `package-lock.json`, source files, and `.env*` for AI SDKs, AI hosts, and key patterns (`@modelcontextprotocol/sdk` allowed) ✅
+- Updated `README.md` with architecture, why PayNudge needs more than Claude, MCP tools, Claude setup, ₹5–20/mo cost estimate, no-AI proof, and local setup (placeholders ready for live URL) ✅
+- Updated `scripts/test-mcp.mjs` to accept a base URL argument for testing live deployments ✅
+- Audited all 59 tracked files + 100 git history blobs — zero leaked API keys, tokens, or passwords found ✅
+- Built `scripts/seed-demo.mjs` and seeded realistic Indian freelancer invoices ✅
+- Verified `npm run check:no-ai` ✅, `npm run lint` ✅, and `npm run build` ✅
+- Installed `vercel` CLI v67.0.0 globally (`Logged out`)
 
 ### 🔄 In Progress
-_All core phases complete and production-ready._
+- **Deploy Phase**: Ready to push to private GitHub repo `rahul-1909/paynudge-mcp` and deploy to Vercel Hobby once user creates the repo and approves `vercel login`.
 
 ### ⏭ Next
-1. Push git repository to GitHub and connect to Vercel for live deployment.
-2. In Vercel Project Settings > Environment Variables, add the 6 variables from `.env.example`.
-3. Add live MCP URL (`https://your-domain.vercel.app/api/mcp/<token>`) to Claude.
+1. Create private GitHub repo `rahul-1909/paynudge-mcp` and push `main`.
+2. Log in with Vercel CLI, deploy to production, set env vars cleanly, set `NEXT_PUBLIC_APP_URL`, and redeploy.
+3. Verify live pages, `/api/cron/daily` (`401` / `200`), and `node scripts/test-mcp.mjs <LIVE_URL>`, then update `README.md` + `PROGRESS.md`.
 
 ### 🐛 Known Bugs / Notes
 - Next.js 16 uses `proxy.ts` instead of `middleware.ts` and `export const instant = false` instead of `export const dynamic = 'force-dynamic'`.

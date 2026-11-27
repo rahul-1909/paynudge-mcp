@@ -1,197 +1,182 @@
 # PayNudge
 
-> **Effortless invoicing and payment follow-ups for Indian freelancers and small agencies.**  
-> Connect your own Claude (or ChatGPT) via a remote, stateless Model Context Protocol (MCP) server. Claude does the writing and negotiation; PayNudge handles storage, tracking, UPI QR codes, public invoice links, and scheduled follow-ups.
+> **Invoicing and payment follow-up for Indian freelancers and small agencies.**  
+> Connect your own Claude (or ChatGPT) to PayNudge over a remote, stateless Model Context Protocol (MCP) server. Claude handles all thinking and client drafting; PayNudge stores, serves, edits, tracks, and reminds — with **zero AI inside the app**.
+
+- **Live App**: `https://<LIVE_URL_PLACEHOLDER>` *(will be updated once deployed)*
+- **Demo / Test Login**:
+  - URL: `https://<LIVE_URL_PLACEHOLDER>/login`
+  - Email: `<TEST_USER_EMAIL>` *(create via `/signup` or use your demo account)*
+  - Password: `<TEST_USER_PASSWORD>`
 
 ---
 
-## 🎯 Key Highlights
+## Architecture
 
-- **Zero AI Inside the App**: Strict architectural boundary. No OpenAI/Anthropic/Gemini SDKs, no AI API keys, no server-side LLM calls (`npm run check:no-ai` verifies this). Claude or ChatGPT lives externally on the user's machine/account.
-- **Remote Stateless MCP Server**: Official `@modelcontextprotocol/sdk` running on `/api/mcp/[token]` over Streamable HTTP, fully compatible with Vercel serverless functions.
-- **Built for India**: Per-workspace invoice numbering (`INV-0001`), Indian Rupee formatting (`₹`), optional GSTIN with 18% GST calculation, and instant UPI QR codes (`upi://pay?pa=...`).
-- **Human-in-the-Loop Web Dashboard**: View, edit, and create invoices in a clean, modern Next.js 16 UI.
-- **Client Payment Experience**: Public `/i/[public_slug]` page with instant UPI QR scanning, print-to-PDF stylesheet, and an "I've paid" button that updates the invoice to `payment_claimed`.
-- **Automated Follow-ups**: `/api/cron/daily` scheduled via `vercel.json` (`30 3 * * *`), automatically identifying overdue invoices in Indian Standard Time (`Asia/Kolkata`) with a 3-day cooldown to prevent spam.
+PayNudge uses a strict separation between **reasoning (external AI client)** and **system of record (PayNudge web app + database)**:
 
----
+```
+┌─────────────────────────────────────┐
+│   User's Own Claude / ChatGPT       │  <-- All LLM thinking & drafting happens here
+└──────────────────┬──────────────────┘
+                   │ HTTPS JSON-RPC (Streamable HTTP MCP)
+                   ▼
+┌─────────────────────────────────────┐
+│  PayNudge Stateless MCP Server      │  /api/mcp/[token]
+│  (@modelcontextprotocol/sdk)        │  Validates token -> maps workspace
+└──────────────────┬──────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐      ┌─────────────────────────────────┐
+│  Supabase Postgres + Auth + RLS     │◀────▶│  Next.js 16 Dashboard (/dashboard)
+│  workspaces / invoices / reminders  │      │  Human review & full CRUD edits  │
+└──────────────────┬──────────────────┘      └─────────────────────────────────┘
+                   │
+         ┌─────────┴──────────┐
+         ▼                    ▼
+┌─────────────────┐  ┌──────────────────────────┐
+│ Public Invoice  │  │ Daily Cron (/api/cron/daily)
+│ /i/[slug]       │  │ 30 3 * * * UTC (9 AM IST) │
+│ UPI QR + View   │  │ Overdue check + Resend    │
+│ + "I've paid"   │  └──────────────────────────┘
+└─────────────────┘
+```
 
-## 🛠 Tech Stack
+### Tech Stack
 
-| Component | Technology |
+| Layer | Choice |
 |---|---|
-| **Framework** | Next.js 16 (App Router, Turbopack, TypeScript) |
-| **Styling** | Tailwind CSS v4 |
-| **Database & Auth** | Supabase (PostgreSQL with Row Level Security + Auth) |
-| **MCP Protocol** | `@modelcontextprotocol/sdk` (Stateless Web Standard HTTP transport) |
-| **Email Reminders** | Resend REST API |
-| **Scheduled Jobs** | Vercel Cron (`/api/cron/daily`) |
-| **Hosting** | Vercel |
+| Framework | Next.js 16 (App Router, TypeScript, Turbopack) |
+| Styling | Tailwind CSS v4 |
+| Database / Auth | Supabase (PostgreSQL + Row Level Security + Auth) |
+| MCP Server | `@modelcontextprotocol/sdk` — Streamable HTTP, **stateless mode** (`/api/mcp/[token]`) |
+| Email Reminders | Resend REST API (optional; safely logs if unconfigured) |
+| Scheduled Jobs | Vercel Cron (`vercel.json` -> `30 3 * * *`) |
+| Hosting | Vercel |
 
 ---
 
-## 📡 MCP Tools Reference
+## Why PayNudge Needs More Than Claude
 
-Your external AI client (Claude Desktop / Claude Web / ChatGPT) gains access to 7 specialized tools via `/api/mcp/[token]`:
+Claude alone is a stateless chat session — great at drafting polite follow-ups or parsing scope notes into line items, **but not enough to run receivables**:
 
-| Tool | Parameters | Description |
+1. **Persistent Multi-Tenant Ledger**: Sequential per-workspace invoice numbering (`INV-0001`), tax math, and payment status transitions stored safely in Postgres with RLS.
+2. **Public Client Payment Link (`/i/[public_slug]`)**: Clients cannot log into your Claude chat. They need a clean, unauthenticated web link showing GST breakdown, a scannable dynamic **UPI QR code** (`upi://pay?pa=...&am=...`), Print/PDF export, first-open `viewed` tracking, and a one-click **"I've paid"** claim button.
+3. **Human-Editable Web Dashboard (`/dashboard`)**: Freelancers need a deterministic UI to inspect totals, filter overdue invoices, fix line items directly, verify `payment_claimed` receipts, and audit reminder history.
+4. **Scheduled Automated Reminders (`/api/cron/daily`)**: Chat sessions do not wake up at 9:00 AM IST to flag overdue invoices in `Asia/Kolkata` time and nudge clients with a 3-day anti-spam cooldown.
+
+---
+
+## MCP Tools (`/api/mcp/[token]`)
+
+Your external Claude connects over Streamable HTTP and gets 7 workspace-scoped tools:
+
+| Tool | Inputs | What it does |
 |---|---|---|
-| `create_invoice` | `client_name`, `client_email?`, `items`, `currency?`, `tax_percent?`, `due_date`, `notes?` | Creates a new invoice, auto-assigns next number (`INV-0001`), generates unguessable public slug, returns shareable link. |
-| `list_invoices` | `status?`, `limit?` | Lists recent invoices with line item count, totals, due dates, and status. |
-| `get_invoice` | `invoice_id` or `invoice_number` | Retrieves complete invoice record with line items, tax breakdown, and public URL. |
-| `update_invoice` | `invoice_id`, fields to update... | Updates client details, items, tax, due date, status, or notes. |
-| `mark_paid` | `invoice_id` or `invoice_number`, `note?` | Sets invoice status to `paid`, records timestamp and optional note. |
-| `send_reminder` | `invoice_id` or `invoice_number`, `note?` | Sends email reminder to client via Resend and logs attempt in reminder history. |
-| `get_summary` | _none_ | Returns portfolio metrics: outstanding amount, overdue amount, paid this month, and count by status. |
+| `create_invoice` | `client_name`, `client_email?`, `items[{description, quantity, unit_price}]`, `currency?` (`INR`), `tax_percent?`, `due_date` (`YYYY-MM-DD`), `notes?` | Assigns next `INV-xxxx` number, computes subtotal/tax/total, generates unguessable `public_slug`, sets `created_via='mcp'`, returns `public_url` and `dashboard_url`. |
+| `list_invoices` | `status?`, `limit?` | Lists workspace invoices filtered by status with totals and public links. |
+| `get_invoice` | `invoice_id` or `invoice_number` | Fetches full invoice details, line items, timestamps, and reminder log. |
+| `update_invoice` | `invoice_id`, optional fields (`client_name`, `client_email`, `items`, `tax_percent`, `due_date`, `status`, `notes`) | Updates an existing invoice safely while preserving totals consistency. |
+| `mark_paid` | `invoice_id` or `invoice_number`, `note?` | Marks invoice `paid`, sets `paid_at`, and appends note if provided. |
+| `send_reminder` | `invoice_id` or `invoice_number`, `note?` | Sends an email reminder via shared Resend sender and logs `sent` / `logged` / `failed` / `skipped` in `reminders_log`. |
+| `get_summary` | _none_ | Returns total outstanding, overdue amount, paid this month, and status counts. |
 
 ---
 
-## 🚀 Getting Started
+## Connect Claude to PayNudge
 
-### 1. Clone & Install Dependencies
+1. Sign up / log in at `https://<LIVE_URL_PLACEHOLDER>/dashboard/settings`.
+2. Fill in your **Business Name**, optional **GSTIN**, and **UPI ID**, then copy your unique **MCP Connector URL**:
+   ```
+   https://<LIVE_URL_PLACEHOLDER>/api/mcp/<YOUR_WORKSPACE_TOKEN>
+   ```
+3. In Claude Web / Desktop:
+   - Open **Claude** -> **Plugins** (or **Settings > Connectors**) -> filter to **Connectors**
+   - Click **Add** -> **Custom** -> **Web**
+   - Paste your Connector URL and click **Add**
+4. Test with prompts like: *"Create an invoice for Acme Tech Pvt Ltd for ₹25,000 + 18% GST due next Friday"* or *"Show me all overdue invoices and send a reminder"*.
+
+---
+
+## Cost Per Customer (Estimate: ₹5–20 / month)
+
+Because PayNudge runs **zero AI models on its own servers** (the customer brings their own Claude/ChatGPT subscription), infrastructure costs per active freelancer are purely lightweight CRUD + serverless compute:
+
+| Resource | Typical Monthly Usage / Active Customer | Estimated Cost / Customer |
+|---|---|---|
+| Vercel Serverless & Bandwidth | ~200–500 SSR/MCP requests, ~50 MB bandwidth | ~₹2 – ₹8 |
+| Supabase Postgres + Auth | ~50–100 rows (`~150 KB`), minimal auth refreshes | ~₹2 – ₹7 |
+| Resend Transactional Email | ~20–60 invoice/reminder emails (free up to 3k/mo, then ~\$0.0007/email) | ~₹0 – ₹5 |
+| **Total Infra COGS** | | **₹5 – ₹20 / customer / month** |
+
+At standard SaaS pricing (e.g., ₹299–₹499/month), gross margin exceeds **93%+** with zero LLM token exposure.
+
+---
+
+## No-AI Proof
+
+PayNudge enforces Hard Constraint #1 (**no AI SDKs, no AI API hosts, no AI keys inside the app**) programmatically:
 
 ```bash
-git clone https://github.com/your-username/paynudge.git
-cd paynudge
+npm run check:no-ai
+```
+
+What `scripts/check-no-ai.mjs` verifies:
+- Inspects `package.json` and the full `package-lock.json` dependency tree (direct and transitive) for OpenAI, Anthropic, Google GenAI, Vercel AI SDK, LangChain, Groq, Mistral, Cohere, Ollama, Replicate, and HuggingFace packages (explicitly allowing only `@modelcontextprotocol/sdk`).
+- Scans all source files (`src/`, `scripts/`, root configs) for AI SDK imports, instantiations, AI API hosts (`api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`, etc.), and AI key names.
+- Scans all `.env*` files for AI API key variables or token prefixes without ever printing secret values.
+
+---
+
+## Local Setup
+
+### 1. Install Dependencies
+
+```bash
+git clone https://github.com/rahul-1909/paynudge-mcp.git
+cd paynudge-mcp
 npm install
 ```
 
 ### 2. Configure Environment Variables
 
-Create `.env.local` based on `.env.example`:
+Copy `.env.example` to `.env.local` and fill in your credentials:
 
 ```bash
 cp .env.example .env.local
 ```
 
-Fill in your credentials:
+Required variables:
+- `NEXT_PUBLIC_SUPABASE_URL` — Supabase project URL
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase anon/publishable key
+- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service role key (server-side only)
+- `NEXT_PUBLIC_APP_URL` — `http://localhost:3000` locally, or production URL
+- `CRON_SECRET` — Random secret required by `GET /api/cron/daily` (`Authorization: Bearer ...`)
+- `RESEND_API_KEY` *(optional)* — Resend API key; if omitted, reminders log safely in `reminders_log`
+- `RESEND_FROM_EMAIL` *(optional)* — Defaults to `PayNudge <onboarding@resend.dev>`
+- `MCP_TEST_TOKEN` *(local script only)* — Workspace `mcp_token` from `/dashboard/settings`
 
-```ini
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+### 3. Apply Supabase Migrations
 
-# App URL
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+Run the files in `supabase/migrations/` in order via the **Supabase SQL Editor**:
+1. `20240101000000_init.sql`
+2. `20240102000000_grants.sql`
+3. `20240103000000_reminders_status.sql`
 
-# Daily Cron Secret
-CRON_SECRET=generate-a-secure-random-string
-
-# Optional Email via Resend (logs safely to DB if unset)
-RESEND_API_KEY=re_your_api_key
-RESEND_FROM_EMAIL="PayNudge <onboarding@resend.dev>"
-```
-
-### 3. Database Setup (Supabase)
-
-Run the SQL migration files in order in your **Supabase SQL Editor**:
-1. `supabase/migrations/20240101000000_init.sql` (Creates `workspaces`, `invoices`, `reminders_log`, RLS policies, trigger)
-2. `supabase/migrations/20240102000000_grants.sql` (Grants table and sequence permissions to `service_role` and `authenticated`)
-3. `supabase/migrations/20240103000000_reminders_status.sql` (Adds `status` column to `reminders_log`)
-
-### 4. Run the Dev Server
+### 4. Run & Verify
 
 ```bash
+# Start dev server
 npm run dev
-```
 
-Visit [http://localhost:3000](http://localhost:3000), sign up with your email and business name to create your workspace and receive your unique `mcp_token`.
-
-### 5. Seed Realistic Demo Invoices
-
-Populate your workspace with sample Indian freelancer invoices (Paid, Payment Claimed, Overdue, Viewed, Sent):
-
-```bash
-node scripts/seed-demo.mjs
-```
-
-### 6. Verify Zero Internal AI
-
-Ensure no forbidden AI SDKs or imports have leaked into the repository:
-
-```bash
+# Verify zero AI constraint, lint, and production build
 npm run check:no-ai
-```
-
----
-
-## 🤖 Connecting Claude to PayNudge
-
-### Option A: Claude Desktop (Recommended)
-
-Edit your Claude Desktop configuration file (`%APPDATA%\Claude\claude_desktop_config.json` on Windows or `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
-
-```json
-{
-  "mcpServers": {
-    "paynudge": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-fetch",
-        "https://your-domain.com/api/mcp/YOUR_WORKSPACE_TOKEN"
-      ]
-    }
-  }
-}
-```
-
-Or connect directly via any SSE/Streamable HTTP connector pointing to:
-```
-https://your-domain.com/api/mcp/<YOUR_WORKSPACE_TOKEN>
-```
-
-### Option B: Claude Web / Custom Connectors
-
-1. Open Claude > **Settings / Integrations** > **Connectors**
-2. Click **Add Custom Connector** > Choose **Web**
-3. Paste your PayNudge Connector URL (copied from `/dashboard/settings`):
-   ```
-   https://your-domain.com/api/mcp/<YOUR_WORKSPACE_TOKEN>
-   ```
-4. Click **Add**. Claude can now view your balances, draft invoices, check payment statuses, and trigger reminders!
-
----
-
-## 🌐 Deploying to Vercel
-
-1. Push your repository to GitHub.
-2. Import the project into [Vercel](https://vercel.com).
-3. Set the Environment Variables in the Vercel dashboard:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `NEXT_PUBLIC_APP_URL` (`https://<your-vercel-domain>.vercel.app`)
-   - `CRON_SECRET`
-   - `RESEND_API_KEY` (optional)
-   - `RESEND_FROM_EMAIL` (optional)
-4. Deploy! Vercel will automatically configure the daily cron job specified in `vercel.json` (`30 3 * * *` UTC = 9:00 AM IST).
-
-To test the cron endpoint manually:
-```bash
-curl -X GET https://your-domain.com/api/cron/daily \
-  -H "Authorization: Bearer YOUR_CRON_SECRET"
-```
-
----
-
-## 🧪 Testing
-
-```bash
-# Verify no AI packages or imports
-npm run check:no-ai
-
-# Linting and TypeScript build
 npm run lint
 npm run build
 
-# Test MCP tools end-to-end against local/live endpoint
-node scripts/test-mcp.mjs
+# Seed sample Indian freelancer invoices (optional)
+node scripts/seed-demo.mjs
+
+# Test MCP endpoint end-to-end (defaults to NEXT_PUBLIC_APP_URL, or pass base URL)
+node scripts/test-mcp.mjs http://localhost:3000
 ```
-
----
-
-## 📄 License
-
-MIT
