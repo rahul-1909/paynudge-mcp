@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-
-export const instant = false
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import DashboardNav from '@/components/DashboardNav'
+
+export const instant = false
 
 export const metadata: Metadata = {
   title: 'Dashboard — PayNudge',
@@ -24,9 +24,9 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col">
       <DashboardNav userEmail={user.email ?? ''} />
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
         {children}
       </main>
     </div>

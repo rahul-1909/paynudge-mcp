@@ -3,12 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import {
+  computeWorkspaceSummary,
   formatInvoiceRecord,
   getAppUrl,
   isValidIsoDate,
   normalizeInvoiceNumber,
 } from './invoice-math'
-import type { Invoice, InvoiceStatus, LineItem, ReminderLog } from './types'
+import type { Invoice, LineItem, ReminderLog } from './types'
 
 export interface WorkspaceContext {
   id: string
@@ -636,89 +637,14 @@ export function createPayNudgeMcpServer(
         return fail(`Failed to load workspace summary: ${error.message}`)
       }
 
-      const invoices = (data ?? []) as Invoice[]
-      const todayIso = new Date().toISOString().slice(0, 10)
-      const currentMonth = todayIso.slice(0, 7)
-
-      const countByStatus: Record<InvoiceStatus, number> = {
-        draft: 0,
-        sent: 0,
-        viewed: 0,
-        payment_claimed: 0,
-        paid: 0,
-        overdue: 0,
-      }
-
-      let totalOutstanding = 0
-      let overdueAmount = 0
-      let paidThisMonth = 0
-      let pastDueOpenCount = 0
-
-      const byCurrency: Record<
-        string,
-        { outstanding: number; overdue: number; paid_this_month: number }
-      > = {}
-
-      for (const inv of invoices) {
-        countByStatus[inv.status] = (countByStatus[inv.status] ?? 0) + 1
-        const formatted = formatInvoiceRecord(inv)
-        const total = formatted.total
-        const cur = formatted.currency
-
-        if (!byCurrency[cur]) {
-          byCurrency[cur] = { outstanding: 0, overdue: 0, paid_this_month: 0 }
-        }
-
-        const isOpenReceivable =
-          inv.status === 'sent' ||
-          inv.status === 'viewed' ||
-          inv.status === 'payment_claimed' ||
-          inv.status === 'overdue'
-
-        if (isOpenReceivable) {
-          totalOutstanding += total
-          byCurrency[cur].outstanding += total
-        }
-
-        const isPastDue = isOpenReceivable && inv.due_date < todayIso
-        if (inv.status === 'overdue' || isPastDue) {
-          overdueAmount += total
-          byCurrency[cur].overdue += total
-          if (isPastDue && inv.status !== 'overdue') {
-            pastDueOpenCount += 1
-          }
-        }
-
-        if (inv.status === 'paid') {
-          const paidDate = (inv.paid_at ?? inv.updated_at).slice(0, 7)
-          if (paidDate === currentMonth) {
-            paidThisMonth += total
-            byCurrency[cur].paid_this_month += total
-          }
-        }
-      }
-
-      const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
-      for (const cur of Object.keys(byCurrency)) {
-        byCurrency[cur].outstanding = round(byCurrency[cur].outstanding)
-        byCurrency[cur].overdue = round(byCurrency[cur].overdue)
-        byCurrency[cur].paid_this_month = round(byCurrency[cur].paid_this_month)
-      }
-
+      const summary = computeWorkspaceSummary((data ?? []) as Invoice[])
       const summaryData = {
         workspace_name: workspace.business_name || workspace.name,
-        total_invoices: invoices.length,
-        total_outstanding: round(totalOutstanding),
-        overdue_amount: round(overdueAmount),
-        paid_this_month: round(paidThisMonth),
-        month: currentMonth,
-        count_by_status: countByStatus,
-        past_due_unmarked_count: pastDueOpenCount,
-        by_currency: byCurrency,
+        ...summary,
       }
 
       return ok(
-        `Workspace "${summaryData.workspace_name}": ${summaryData.total_invoices} invoice(s). Outstanding: ${summaryData.total_outstanding}, Overdue: ${summaryData.overdue_amount}, Paid this month (${currentMonth}): ${summaryData.paid_this_month}.`,
+        `Workspace "${summaryData.workspace_name}": ${summaryData.total_invoices} invoice(s). Outstanding: ${summaryData.total_outstanding}, Overdue: ${summaryData.overdue_amount}, Paid this month (${summaryData.month}): ${summaryData.paid_this_month}.`,
         summaryData
       )
     }
