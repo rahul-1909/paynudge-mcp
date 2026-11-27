@@ -3,8 +3,8 @@
 ## Phase Checklist
 
 - [x] **Scaffold** — Next.js 16 (App Router, Turbopack) + Tailwind + Supabase + repo init
-- [x] **Schema** — Supabase migration: `workspaces`, `invoices`, `reminders_log` + RLS + triggers
-- [ ] **MCP Server** — Streamable HTTP endpoint (`/api/mcp/[token]`), stateless, 7 tools: `create_invoice`, `list_invoices`, `get_invoice`, `update_invoice`, `mark_paid`, `send_reminder`, `get_summary`
+- [x] **Schema** — Supabase migration: `workspaces`, `invoices`, `reminders_log` + RLS + triggers + role grants
+- [ ] **MCP Server** — Streamable HTTP endpoint (`/api/mcp/[token]`), stateless, 7 tools: `create_invoice`, `list_invoices`, `get_invoice`, `update_invoice`, `mark_paid`, `send_reminder`, `get_summary` *(code complete; awaiting DB grants + user signup for live E2E test)*
 - [ ] **Dashboard** — Web UI: invoice CRUD, workspace settings, reminder log
 - [ ] **Public Invoice Page** — Shareable `/i/[public_slug]` page; payment claim / status view
 - [ ] **Reminders / Cron** — Vercel Cron job: scan overdue invoices, send Resend emails
@@ -20,31 +20,34 @@
 
 **Scaffold + Schema (Phase 1 & 2)**
 - Scaffolded Next.js 16.4.6 (App Router, Turbopack, TypeScript, Tailwind CSS)
-- Installed: `@supabase/supabase-js`, `@supabase/ssr`, `@modelcontextprotocol/sdk`, `zod`
-- Created Supabase migration: `supabase/migrations/20240101000000_init.sql`
-  - `workspaces` table with auto-generated `mcp_token`
-  - `invoices` table with JSONB `line_items`, `public_slug`, status enum
-  - `reminders_log` table
-  - Row Level Security on all tables
-  - `handle_new_user()` DB trigger — auto-creates workspace on signup
-  - `next_invoice_number()` helper function
+- Installed `@supabase/supabase-js`, `@supabase/ssr`, `@modelcontextprotocol/sdk`, `zod`
+- Created Supabase migrations:
+  - `supabase/migrations/20240101000000_init.sql` (`workspaces`, `invoices`, `reminders_log`, RLS, `handle_new_user()`, `next_invoice_number()`)
+  - `supabase/migrations/20240102000000_grants.sql` (explicit `GRANT`s for `authenticated` & `service_role`)
 - Supabase client helpers: `server.ts`, `client.ts`, `service.ts`
-- Auth pages: `/login`, `/signup` (email + password)
-- Dashboard shell: `/dashboard` (stats + recent invoices), `/dashboard/settings` (shows MCP token), `/dashboard/invoices`
-- `DashboardNav` component with sign-out action
-- Route protection via `src/proxy.ts` (Next.js 16 proxy convention)
-- `npm run build` passes ✅
+- Auth pages (`/login`, `/signup`), Dashboard shell (`/dashboard`, `/dashboard/settings`, `/dashboard/invoices`), `src/proxy.ts`
+- Moved real Supabase keys from `.env.example` into `.env.local` and redacted `.env.example`
+
+**MCP Server (Phase 3 — implementation)**
+- Built shared invoice helpers in `src/lib/invoice-math.ts` (`computeInvoiceTotals`, `formatInvoiceRecord`, `isValidIsoDate`)
+- Built stateless `McpServer` in `src/lib/mcp-server.ts` with all 7 workspace-scoped tools (`create_invoice`, `list_invoices`, `get_invoice`, `update_invoice`, `mark_paid`, `send_reminder`, `get_summary`)
+- Built `/api/mcp/[token]` route handler (`src/app/api/mcp/[token]/route.ts`) using `WebStandardStreamableHTTPServerTransport` (`sessionIdGenerator: undefined`, `enableJsonResponse: true`), returning `401` on invalid tokens and `405` JSON-RPC errors on `GET`/`DELETE`
+- Created `scripts/test-mcp.mjs` to test `initialize`, `tools/list`, `create_invoice`, and `list_invoices`
+- Verified `npm run build` ✅, `npm run lint` ✅, Zod v4 JSON schema generation ✅, and live HTTP `GET`/`DELETE` `405` + invalid-token `401` on `http://localhost:3000` ✅
 
 ### 🔄 In Progress
-- Building stateless Streamable HTTP MCP server at `/api/mcp/[token]` with 7 tools and test script (`scripts/test-mcp.mjs`).
+- Live E2E test (`scripts/test-mcp.mjs`) is blocked on two Supabase setup steps:
+  1. Running `supabase/migrations/20240102000000_grants.sql` in Supabase SQL Editor (`service_role` currently gets `42501 permission denied for table workspaces/invoices`).
+  2. Signing up at `/signup` so a workspace exists in `workspaces` (`auth.users` currently has 0 users).
 
 ### ⏭ Next
-1. Verify MCP endpoint locally with `scripts/test-mcp.mjs`
-2. Build Dashboard CRUD UI (create/edit/delete invoices, workspace settings form, reminder history)
-3. Build Public Invoice Page at `/i/[public_slug]`
+1. User runs `20240102000000_grants.sql` in Supabase SQL Editor, restarts `npm run dev` (so `.env.local` is loaded), and signs up at `/signup`.
+2. Fetch `mcp_token` into `MCP_TEST_TOKEN` in `.env.local` and run `node scripts/test-mcp.mjs`.
+3. Mark MCP Server phase `[x]` and proceed to Dashboard CRUD UI + Public Invoice Page `/i/[public_slug]`.
 
 ### 🐛 Known Bugs / Notes
-- Next.js 16 uses `proxy.ts` instead of `middleware.ts` and `export const instant = false` instead of `export const dynamic = 'force-dynamic'`. Both applied.
+- Supabase SQL Editor table creation did not grant `SELECT/INSERT/UPDATE/DELETE` to `service_role` / `authenticated` automatically — fixed in `20240102000000_grants.sql`.
+- Next.js 16 uses `proxy.ts` instead of `middleware.ts` and `export const instant = false` instead of `export const dynamic = 'force-dynamic'`.
 
 ### 🔑 Env Vars Needed
 
