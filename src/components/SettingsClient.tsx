@@ -243,27 +243,25 @@ export default function SettingsClient({ workspace, appUrl }: Props) {
           )}
         </div>
 
-        {/* 4 plain-English steps */}
+        {/* Plain-English steps matching Claude's UI */}
         <div className="border-t border-slate-100 pt-4">
           <h3 className="text-sm font-semibold text-slate-800 mb-2.5">
             How to connect in Claude
           </h3>
           <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside">
             <li>
-              Open <strong className="font-medium text-slate-800">Claude</strong> and go to{' '}
-              <strong className="font-medium text-slate-800">Plugins</strong>.
+              In Claude, open <strong className="font-medium text-slate-800">Plugins / Connectors</strong> and click{' '}
+              <strong className="font-medium text-slate-800">Add</strong> (or <em>Add custom connector</em>).
             </li>
             <li>
-              Filter to <strong className="font-medium text-slate-800">Connectors</strong> and click{' '}
-              <strong className="font-medium text-slate-800">Add</strong>.
+              In the <strong className="font-medium text-slate-800">Name</strong> field, enter{' '}
+              <code className="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600 font-mono text-xs">PayNudge</code>.
             </li>
             <li>
-              Choose <strong className="font-medium text-slate-800">Custom</strong> →{' '}
-              <strong className="font-medium text-slate-800">Web</strong>.
+              In the <strong className="font-medium text-slate-800">MCP server URL</strong> field, paste your copied connector URL from above.
             </li>
             <li>
-              Paste the <strong className="font-medium text-slate-800">MCP Connector URL</strong> above and click{' '}
-              <strong className="font-medium text-slate-800">Add</strong>.
+              Click <strong className="font-medium text-slate-800">Continue</strong> / <strong className="font-medium text-slate-800">Add</strong>. Claude is now connected to your invoices!
             </li>
           </ol>
         </div>
