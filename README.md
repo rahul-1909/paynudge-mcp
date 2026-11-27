@@ -3,10 +3,10 @@
 > **Invoicing and payment follow-up for Indian freelancers and small agencies.**  
 > Connect your own Claude (or ChatGPT) to PayNudge over a remote, stateless Model Context Protocol (MCP) server. Claude handles all thinking and client drafting; PayNudge stores, serves, edits, tracks, and reminds — with **zero AI inside the app**.
 
-- **Live App**: `https://<LIVE_URL_PLACEHOLDER>` *(will be updated once deployed)*
+- **Live App**: https://paynudge-mcp.vercel.app
 - **Demo / Test Login**:
-  - URL: `https://<LIVE_URL_PLACEHOLDER>/login`
-  - Email: `<TEST_USER_EMAIL>` *(create via `/signup` or use your demo account)*
+  - URL: https://paynudge-mcp.vercel.app/login
+  - Email: `<TEST_USER_EMAIL>` *(sign up at `/signup` or use your account email)*
   - Password: `<TEST_USER_PASSWORD>`
 
 ---
@@ -85,10 +85,10 @@ Your external Claude connects over Streamable HTTP and gets 7 workspace-scoped t
 
 ## Connect Claude to PayNudge
 
-1. Sign up / log in at `https://<LIVE_URL_PLACEHOLDER>/dashboard/settings`.
+1. Sign up / log in at https://paynudge-mcp.vercel.app/dashboard/settings.
 2. Fill in your **Business Name**, optional **GSTIN**, and **UPI ID**, then copy your unique **MCP Connector URL**:
    ```
-   https://<LIVE_URL_PLACEHOLDER>/api/mcp/<YOUR_WORKSPACE_TOKEN>
+   https://paynudge-mcp.vercel.app/api/mcp/<YOUR_WORKSPACE_TOKEN>
    ```
 3. In Claude Web / Desktop:
    - Open **Claude** -> **Plugins** (or **Settings > Connectors**) -> filter to **Connectors**

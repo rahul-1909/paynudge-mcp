@@ -97,8 +97,8 @@ async function seed() {
       tax_percent: 18,
       notes: 'Brand design system and typography guidelines. Paid via UPI.',
       line_items: [
-        { description: 'Design System & Figma Component Library', quantity: 1, unit_price: 60000 },
-        { description: 'Brand Identity Guidelines & Asset Export', quantity: 1, unit_price: 25000 },
+        { description: 'Design System & Figma Component Library', qty: 1, unit_price: 60000 },
+        { description: 'Brand Identity Guidelines & Asset Export', qty: 1, unit_price: 25000 },
       ],
       paid_at: new Date(Date.now() - 15 * 86400000).toISOString(),
       viewed_at: new Date(Date.now() - 30 * 86400000).toISOString(),
@@ -114,8 +114,8 @@ async function seed() {
       tax_percent: 18,
       notes: 'Fullstack Next.js web application milestone 1 deliverables.',
       line_items: [
-        { description: 'Frontend Next.js App Router Architecture', quantity: 1, unit_price: 50000 },
-        { description: 'Tailwind CSS UI Implementation & Responsiveness', quantity: 1, unit_price: 20000 },
+        { description: 'Frontend Next.js App Router Architecture', qty: 1, unit_price: 50000 },
+        { description: 'Tailwind CSS UI Implementation & Responsiveness', qty: 1, unit_price: 20000 },
       ],
       viewed_at: new Date(Date.now() - 8 * 86400000).toISOString(),
     },
@@ -130,7 +130,7 @@ async function seed() {
       tax_percent: 0,
       notes: 'Monthly design retainer for ongoing promotional creatives.',
       line_items: [
-        { description: 'Social Media & Ad Creative Design Retainer (Month 1)', quantity: 1, unit_price: 45000 },
+        { description: 'Social Media & Ad Creative Design Retainer (Month 1)', qty: 1, unit_price: 45000 },
       ],
       viewed_at: new Date(Date.now() - 22 * 86400000).toISOString(),
       last_reminded_at: new Date(Date.now() - 4 * 86400000).toISOString(),
@@ -146,8 +146,8 @@ async function seed() {
       tax_percent: 18,
       notes: 'API performance optimization and indexing audit.',
       line_items: [
-        { description: 'Postgres Query Optimization & Indexing Review', quantity: 1, unit_price: 35000 },
-        { description: 'Serverless Caching Layer Architecture', quantity: 1, unit_price: 15000 },
+        { description: 'Postgres Query Optimization & Indexing Review', qty: 1, unit_price: 35000 },
+        { description: 'Serverless Caching Layer Architecture', qty: 1, unit_price: 15000 },
       ],
       viewed_at: new Date(Date.now() - 2 * 86400000).toISOString(),
     },
@@ -162,7 +162,7 @@ async function seed() {
       tax_percent: 18,
       notes: 'Interactive learning dashboard wireframes & UI specs.',
       line_items: [
-        { description: 'Student Dashboard UX Wireframing', quantity: 1, unit_price: 30000 },
+        { description: 'Student Dashboard UX Wireframing', qty: 1, unit_price: 30000 },
       ],
     },
   ]
