@@ -4,10 +4,10 @@
 > Connect your own Claude (or ChatGPT) to PayNudge over a remote, stateless Model Context Protocol (MCP) server. Claude handles all thinking and client drafting; PayNudge stores, serves, edits, tracks, and reminds — with **zero AI inside the app**.
 
 - **Live App**: https://paynudge-mcp.vercel.app
-- **Demo / Test Login**:
+- **2-Minute Evaluator Walkthrough**: See [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md) for exact sentences to test with Claude!
+- **Demo / Evaluator Login**:
   - URL: https://paynudge-mcp.vercel.app/login
-  - Email: `<TEST_USER_EMAIL>` *(sign up at `/signup` or use your account email)*
-  - Password: `<TEST_USER_PASSWORD>`
+  - Credentials & MCP connector URL: see local file `SUBMISSION.local.txt` (or create a new account at `/signup`)
 
 ---
 

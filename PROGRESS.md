@@ -9,7 +9,7 @@
 - [x] **Public Invoice Page** — Shareable `/i/[public_slug]` page with auto `viewed` tracking, client-side UPI QR (`qrcode`), `"I've paid"` claim, and print stylesheet
 - [x] **Reminders / Cron** — `/api/cron/daily` (`vercel.json`: `30 3 * * *`) + shared `src/lib/reminders.ts` (Resend + Asia/Kolkata overdue marking + 3-day cooldown)
 - [x] **Deploy** — Live on Vercel (`https://paynudge-mcp.vercel.app`), pushed to private GitHub repo `rahul-1909/paynudge-mcp`, production env vars set cleanly, `npm run check:no-ai` ✅, live MCP + cron + pages verified
-- [x] **Seed / Demo** — Seed script with realistic Indian freelancer sample invoices (`scripts/seed-demo.mjs`)
+- [x] **Seed / Demo** — Dedicated evaluator account (`PayNudge Demo Studio`), 6 clean seeded invoices (`INV-0001` .. `INV-0006`), next is `INV-0007`, fake non-payable UPI, `SUBMISSION.local.txt` (gitignored), and [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md)
 - [x] **README** — Live URL (`https://paynudge-mcp.vercel.app`), architecture, why more than Claude, 7 MCP tools, Claude connect steps, ₹5–20/mo cost estimate, no-AI proof, setup guide
 
 ---
@@ -49,8 +49,15 @@
 - Verified live endpoints: `/`, `/login`, `/signup`, `/dashboard` redirect, `/i/<slug>` render without Vercel login ✅; `/api/cron/daily` returns `401` without/wrong secret and `200` with valid secret ✅; `node scripts/test-mcp.mjs https://paynudge-mcp.vercel.app` passed all 7 tools with production `public_url` ✅
 - Pushed `main` to private GitHub repository `rahul-1909/paynudge-mcp` ✅
 
+**Seed & Demo Walkthrough (Phase 8)**
+- Configured dedicated evaluator account (`demo@paynudge.app`) with workspace `"PayNudge Demo Studio"` and non-payable UPI (`demo.evaluator@fakeupi`) ✅
+- Created clean seed generator inserting exactly 6 invoices (`INV-0001` .. `INV-0006`) across `draft`, `sent`, `viewed`, `payment_claimed`, `paid`, and `overdue` with no recent reminder, ensuring the next invoice created via Claude is `INV-0007` ✅
+- Created `SUBMISSION.local.txt` (gitignored via `*.local.txt`) with live URL, evaluator credentials, and demo MCP URL ✅
+- Authored [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md) with a 2-minute step-by-step evaluator walkthrough and exact sentences to type into Claude ✅
+- Verified full live E2E flow (`scripts/test-demo-e2e.mjs`) on production (`https://paynudge-mcp.vercel.app`) ✅
+
 ### 🔄 In Progress
-_All project phases complete._
+_All project phases complete and production-ready._
 
 ### ⏭ Next
 1. Connect live MCP URL (`https://paynudge-mcp.vercel.app/api/mcp/<token>`) in Claude Settings -> Connectors.

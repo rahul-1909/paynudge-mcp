@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local secret notes / evaluator files
+*.local.txt
+
 # vercel
 .vercel
 
