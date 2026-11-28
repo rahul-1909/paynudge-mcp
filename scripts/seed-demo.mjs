@@ -28,11 +28,10 @@ function loadEnvLocal() {
 const env = loadEnvLocal()
 const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '')
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY
-const appUrl = (
-  process.env.NEXT_PUBLIC_APP_URL ||
-  env.NEXT_PUBLIC_APP_URL ||
-  'https://paynudge-mcp.vercel.app'
-).replace(/\/+$/, '')
+// Always write SUBMISSION.local.txt with the live production URL.
+// NEXT_PUBLIC_APP_URL in .env.local may point to localhost for local dev — ignore it here.
+const PROD_URL = 'https://paynudge-mcp.vercel.app'
+const appUrl = PROD_URL
 
 if (!supabaseUrl || !serviceKey) {
   console.error('ERROR: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing.')
